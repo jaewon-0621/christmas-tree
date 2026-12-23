@@ -179,7 +179,7 @@ const gift=(cx,cz,w,h,d,c,rc)=>{for(let i=0,n=Math.round(1400*w*h);i<n;i++){
 gift(-0.85,0.8,0.42,0.34,0.42,6,4);gift(-0.62,1.35,0.34,0.26,0.34,5,7);
 // the biggest gift: a dense grid of red '#' with a gold ribbon and bow; its lid lifts when opened (kind 9)
 const LIDI=[];
-{const{x:cx,z:cz,w,h,d}=BG,st=0.031,y0=Y0-0.08,lidH=h*0.8,face=(x,y,z,b,lid)=>{const rib=Math.abs(x-cx)<w*0.075||Math.abs(z-cz)<d*0.075;add(x,y0+y,z,0,0,0,rib?11:(lid&&y<h-0.001?5:8),9,0.35+rnd()*0.4,1.05,b,7);if(lid)LIDI.push(P.x.length-1)};
+{const{x:cx,z:cz,w,h,d}=BG,st=0.044,y0=Y0-0.08,lidH=h*0.8,face=(x,y,z,b,lid)=>{const rib=Math.abs(x-cx)<w*0.075||Math.abs(z-cz)<d*0.075;add(x,y0+y,z,0,0,0,rib?11:(lid&&y<h-0.001?5:8),9,0.35+rnd()*0.4,1.05,b,7);if(lid)LIDI.push(P.x.length-1)};
  for(let u=-w/2;u<=w/2+1e-6;u+=st)for(let v=-d/2;v<=d/2+1e-6;v+=st)face(cx+u,h,cz+v,1.3,1);
  for(let u=-w/2;u<=w/2+1e-6;u+=st)for(let y=0;y<h;y+=st){face(cx+u,y,cz+d/2,1.1,y>=lidH);face(cx+u,y,cz-d/2,1.1,y>=lidH)}
  for(let v=-d/2+st;v<d/2-1e-6;v+=st)for(let y=0;y<h;y+=st){face(cx+w/2,y,cz+v,0.95,y>=lidH);face(cx-w/2,y,cz+v,0.95,y>=lidH)}
@@ -208,7 +208,7 @@ const hideHint=()=>{if(!hinted&&started){hinted=true;hint.style.opacity=0}};
 const pts=new Map();let tap=null,lastMove=0,pinch0=1,zoom0=1;
 const burst=(x,y)=>{for(let i=0;i<26;i++){const a=rnd()*TAU,s=40+140*rnd();sparks.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-40,life:1,c:[3,4,5,7][Math.floor(rnd()*4)]})}};
 cv.addEventListener('pointerdown',e=>{
-  hideHint();lastTouch=performance.now();cv.setPointerCapture(e.pointerId);pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  hideHint();cv.setPointerCapture(e.pointerId);pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
   if(pts.size===1){drag=true;vel=0;tap={x:e.clientX,y:e.clientY,t:performance.now(),moved:false}}
   else if(pts.size===2){tap=null;const[a,b]=[...pts.values()];pinch0=Math.hypot(a.x-b.x,a.y-b.y)||1;zoom0=zoom}
 });
@@ -217,7 +217,7 @@ cv.addEventListener('pointermove',e=>{
   const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;
   if(pts.size===1){
     rot+=dx*0.009;pitch=clamp(pitch+dy*0.004,-0.15,0.65);
-    const now=performance.now(),dts=Math.max(8,now-lastMove)/1000;lastMove=now;lastTouch=now;
+    const now=performance.now(),dts=Math.max(8,now-lastMove)/1000;lastMove=now;
     vel=0.7*vel+0.3*(dx*0.009/dts);
     if(tap&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)>8)tap.moved=true;
   }else if(pts.size===2){const[a,b]=[...pts.values()];zoom=clamp(zoom0*Math.hypot(a.x-b.x,a.y-b.y)/pinch0,0.6,2.4)}
@@ -226,7 +226,7 @@ const up=e=>{
   if(!pts.has(e.pointerId))return;pts.delete(e.pointerId);
   if(pts.size===0){
     drag=false;
-    if(tap&&!tap.moved&&performance.now()-tap.t<350){const r=cv.getBoundingClientRect(),x=tap.x-r.left,y=tap.y-r.top;if(giftReady()&&Math.hypot(x-gc.x,y-gc.y)<Math.max(44,gc.r*1.5))openGift();else burst(x,y)}
+    if(tap&&!tap.moved&&performance.now()-tap.t<350){const r=cv.getBoundingClientRect(),x=tap.x-r.left,y=tap.y-r.top;if(gc.ok&&Math.hypot(x-gc.x,y-gc.y)<Math.max(44,gc.r*1.5))openGift();else burst(x,y)}
     if(performance.now()-lastMove>90)vel=0;
     vel=clamp(vel,-6,6);tap=null;
   }
@@ -295,7 +295,7 @@ const hSpell=$('h-spell'),hRot=$('h-rot'),hLit=$('h-lit'),hChars=$('h-chars');
 let hudT=0;
 
 // ---- gift & letter ----
-let gc={x:-999,y:-999,r:0,ok:false},lastTouch=-1e9,opened=false,unlocked=false,lockOpen=false,letterOpen=false,openK=0,li=0,lTimer=0,stick=true;
+let gc={x:-999,y:-999,r:0,ok:false},opened=false,unlocked=false,lockOpen=false,letterOpen=false,openK=0,li=0,lTimer=0,stick=true;
 const giftReady=()=>T>=TDONE+0.5;
 const tip=$('gift-tip'),lbox=$('letter'),paper=lbox.querySelector('.paper'),lt=$('ltext'),lskip=$('lskip');
 let LET='';
@@ -354,10 +354,7 @@ const frame=now=>{
   const dt=Math.min(0.05,(now-last)/1000);last=now;if(started)T+=dt;clock+=dt;
   fps=fps*0.95+0.05/Math.max(dt,0.001);
   if(maxDPR>1&&clock>3&&fps<38){if((slow+=dt)>2){maxDPR=1;resize()}}else slow=0;
-  if(!drag){
-    if(giftReady()&&now-lastTouch>2500){const tg=Math.PI/2-Math.atan2(BG.z,BG.x)+(reduce?0:0.22*Math.sin(clock*0.45)),df=Math.atan2(Math.sin(tg-rot),Math.cos(tg-rot));vel*=Math.max(0,1-dt*3);rot+=vel*dt+df*Math.min(1,dt*1.2)}
-    else{vel+=(AUTO-vel)*Math.min(1,dt*1.2);rot+=vel*dt}
-  }
+  if(!drag){vel+=(AUTO-vel)*Math.min(1,dt*1.2);rot+=vel*dt}
   openK+=((letterOpen?1:0)-openK)*Math.min(1,dt*4);
   const w=W,h=HH;
   ctx.setTransform(DPR,0,0,DPR,0,0);ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1;
