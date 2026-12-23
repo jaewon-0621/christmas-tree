@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>크리스마스 트리</title>
-<meta name="claude:search" content="A Christmas Eve date invitation that opens with a dot-matrix pixel title asking to accept a 12/24 date, with yes and no buttons; the no button keeps running away from the finger. Pressing yes reveals an animated 3D Christmas tree drawn from thousands of tiny characters on a night sky, with a gold garland, lights, a red bow and falling snow. Drag to rotate, pinch to zoom, tap for sparkles.">
+<meta name="claude:search" content="A Christmas Eve date invitation that opens with a dot-matrix pixel title asking to accept a 12/24 date, with yes and no buttons; the no button keeps running away from the finger. Pressing yes reveals an animated 3D Christmas tree drawn from thousands of tiny characters on a night sky, with a gold garland, lights, a red bow and falling snow; once it is finished, tapping the big red gift asks for a 4-digit PIN and then opens a letter that types itself out one character at a time. Drag to rotate, pinch to zoom, tap for sparkles.">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css">
 <style>
 :root{color-scheme:dark;--bg:#05070d;--ink:#d3d9e6;--dim:#7a8396;--gold:#e9a23b}
@@ -34,6 +34,43 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 #intro>div{margin-top:9vh}
 #intro button:focus-visible{outline:3px dashed #ffd36b;outline-offset:3px}
 @media(prefers-reduced-motion:reduce){#intro,#no.run{transition:none}}
+#gift-tip{position:absolute;left:0;top:0;display:flex;flex-direction:column;align-items:center;font-family:Galmuri11,sans-serif;font-weight:700;opacity:0;transition:opacity .6s;pointer-events:none;cursor:pointer;will-change:transform}
+#gift-tip.on{opacity:1;pointer-events:auto}
+#gift-tip span{--c:4px;background:#ffd36b;color:#05070d;font-size:15px;padding:9px 14px;white-space:nowrap;clip-path:polygon(0 var(--c),var(--c) var(--c),var(--c) 0,calc(100% - var(--c)) 0,calc(100% - var(--c)) var(--c),100% var(--c),100% calc(100% - var(--c)),calc(100% - var(--c)) calc(100% - var(--c)),calc(100% - var(--c)) 100%,var(--c) 100%,var(--c) calc(100% - var(--c)),0 calc(100% - var(--c)))}
+#gift-tip i{font-style:normal;color:#ffd36b;font-size:14px;line-height:1;margin-top:4px;animation:bob .9s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(5px)}}
+#letter{position:fixed;inset:0;z-index:7;display:grid;place-items:center;padding:16px;background:#05070dc4;opacity:0;transition:opacity .5s}
+#letter[hidden]{display:none}
+#letter.show{opacity:1}
+.paper{--c:8px;width:min(560px,100%);max-height:min(84dvh,760px);overflow-y:auto;overscroll-behavior:contain;background:#f6efe0;color:#2b2320;padding:24px 22px 0;font-family:Galmuri11,sans-serif;font-size:15px;line-height:1.9;-webkit-user-select:text;user-select:text;transform:translateY(18px) scale(.97);transition:transform .5s;clip-path:polygon(0 var(--c),var(--c) var(--c),var(--c) 0,calc(100% - var(--c)) 0,calc(100% - var(--c)) var(--c),100% var(--c),100% calc(100% - var(--c)),calc(100% - var(--c)) calc(100% - var(--c)),calc(100% - var(--c)) 100%,var(--c) 100%,var(--c) calc(100% - var(--c)),0 calc(100% - var(--c)))}
+#letter.show .paper{transform:none}
+.lhead{display:flex;align-items:center;gap:10px;color:#d8263c;font-weight:700;font-size:18px;margin-bottom:14px;padding-bottom:12px;border-bottom:2px dashed #e0d2b8}
+.lhead svg{width:21px;height:18px;flex:none}
+#ltext{white-space:pre-wrap;word-break:keep-all;overflow-wrap:anywhere;min-height:10em}
+.caret{display:inline-block;width:.55em;height:1.05em;background:#d8263c;vertical-align:-.15em;margin-left:2px;animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.lbtns{position:sticky;bottom:0;display:flex;justify-content:flex-end;gap:8px;padding:16px 0 20px;background:linear-gradient(#f6efe000,#f6efe0 40%)}
+.lbtns button{--c:4px;font-family:inherit;font-weight:700;font-size:15px;color:#2b2320;background:#e7dcc6;border:0;border-radius:0;min-height:44px;padding:0 18px;clip-path:polygon(0 var(--c),var(--c) var(--c),var(--c) 0,calc(100% - var(--c)) 0,calc(100% - var(--c)) var(--c),100% var(--c),100% calc(100% - var(--c)),calc(100% - var(--c)) calc(100% - var(--c)),calc(100% - var(--c)) 100%,var(--c) 100%,var(--c) calc(100% - var(--c)),0 calc(100% - var(--c)))}
+.lbtns button:focus-visible{outline:3px dashed #d8263c;outline-offset:-6px}
+#lclose{background:#d8263c;color:#fff}
+#lock{position:fixed;inset:0;z-index:8;display:grid;place-items:center;padding:16px;background:#05070dc4}
+#lock[hidden]{display:none}
+.lockbox{--c:8px;width:min(360px,100%);background:#f6efe0;color:#2b2320;padding:26px 22px 20px;text-align:center;font-family:Galmuri11,sans-serif;clip-path:polygon(0 var(--c),var(--c) var(--c),var(--c) 0,calc(100% - var(--c)) 0,calc(100% - var(--c)) var(--c),100% var(--c),100% calc(100% - var(--c)),calc(100% - var(--c)) calc(100% - var(--c)),calc(100% - var(--c)) 100%,var(--c) 100%,var(--c) calc(100% - var(--c)),0 calc(100% - var(--c)))}
+.lockbox svg{width:28px;height:24px}
+.lockbox h2{font-size:19px;margin:10px 0 4px;color:#d8263c}
+.lockbox p{margin:0;font-size:14px;color:#6b5d52}
+.pinwrap{position:relative;display:flex;justify-content:center;gap:10px;margin:20px 0 8px}
+.pinwrap i{width:48px;height:56px;background:#fff;box-shadow:inset 0 0 0 3px #2b2320;display:grid;place-items:center}
+.pinwrap i.on::after{content:"";width:16px;height:16px;background:#d8263c}
+.pinwrap i.cur{box-shadow:inset 0 0 0 3px #d8263c}
+#pin{position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:16px;border:0;color:transparent;caret-color:transparent}
+#lock-msg{min-height:1.6em;color:#d8263c;font-weight:700}
+.lockbtns{display:flex;justify-content:center;gap:8px;margin-top:8px}
+.lockbtns button{--c:4px;font-family:inherit;font-weight:700;font-size:15px;color:#2b2320;background:#e7dcc6;border:0;border-radius:0;min-height:44px;padding:0 20px;clip-path:polygon(0 var(--c),var(--c) var(--c),var(--c) 0,calc(100% - var(--c)) 0,calc(100% - var(--c)) var(--c),100% var(--c),100% calc(100% - var(--c)),calc(100% - var(--c)) calc(100% - var(--c)),calc(100% - var(--c)) 100%,var(--c) 100%,var(--c) calc(100% - var(--c)),0 calc(100% - var(--c)))}
+#lock-ok{background:#d8263c;color:#fff}
+.lockbox.shake{animation:shake .4s}
+@keyframes shake{20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}
+@media(prefers-reduced-motion:reduce){#gift-tip i,.caret,.lockbox.shake{animation:none}#letter,.paper{transition:none}}
 </style>
 </head>
 <body>
@@ -43,6 +80,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
     <span id="hint">드래그로 돌리기 · 두 손가락 확대 · 탭하면 반짝</span>
     <span class="btns"><button id="again" type="button">다시 만들기</button></span>
   </div>
+  <div id="gift-tip" role="button" tabindex="0"><span>선물상자를 눌러보세요</span><i>▼</i></div>
   <div id="hud"><div><span id="h-spell">spell spark</span><span id="h-rot">rotation 000.00°</span><span id="h-lit">lights 0</span></div><div id="h-chars">chars 0</div></div>
 </div>
 <div id="intro" role="dialog" aria-labelledby="ask">
@@ -52,6 +90,24 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
     <div class="ans"><button id="yes" type="button"><span>예</span></button><button id="no" type="button"><span>아니오</span></button></div>
   </div>
 </div>
+<div id="letter" hidden role="dialog" aria-labelledby="lhead">
+  <div class="paper">
+    <div class="lhead" id="lhead"><svg viewBox="0 0 7 6" shape-rendering="crispEdges" aria-hidden="true"><path fill="#d8263c" d="M1 0h2v1h1V0h2v1h1v2H6v1H5v1H4v1H3V5H2V4H1V3H0V1h1z"/></svg>Merry Christmas</div>
+    <div id="ltext"></div>
+    <div class="lbtns"><button id="lskip" type="button">전체 보기</button><button id="lclose" type="button">닫기</button></div>
+  </div>
+</div>
+<div id="lock" hidden role="dialog" aria-labelledby="lock-t">
+  <form class="lockbox" id="lock-form" autocomplete="off">
+    <svg viewBox="0 0 7 6" shape-rendering="crispEdges" aria-hidden="true"><path fill="#d8263c" d="M1 0h2v1h1V0h2v1h1v2H6v1H5v1H4v1H3V5H2V4H1V3H0V1h1z"/></svg>
+    <h2 id="lock-t">비밀번호를 입력해주세요</h2>
+    <p>4자리 숫자예요</p>
+    <div class="pinwrap"><i></i><i></i><i></i><i></i><input id="pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" aria-label="비밀번호 4자리 숫자"></div>
+    <p id="lock-msg" role="alert"></p>
+    <div class="lockbtns"><button type="button" id="lock-x">취소</button><button type="submit" id="lock-ok">확인</button></div>
+  </form>
+</div>
+<script type="application/json" id="letter-enc">{"s":"f+BGLPGIGZvotS944Kk6ww==","i":"NYPK9wuKCPVCFwpY","n":250000,"c":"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"}</script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -160,7 +216,7 @@ const up=e=>{
   if(!pts.has(e.pointerId))return;pts.delete(e.pointerId);
   if(pts.size===0){
     drag=false;
-    if(tap&&!tap.moved&&performance.now()-tap.t<350){const r=cv.getBoundingClientRect();burst(tap.x-r.left,tap.y-r.top)}
+    if(tap&&!tap.moved&&performance.now()-tap.t<350){const r=cv.getBoundingClientRect(),x=tap.x-r.left,y=tap.y-r.top;if(giftReady()&&x>gb.x-18&&x<gb.x+gb.w+18&&y>gb.y-18&&y<gb.y+gb.h+14)openGift();else burst(x,y)}
     if(performance.now()-lastMove>90)vel=0;
     vel=clamp(vel,-6,6);tap=null;
   }
@@ -168,7 +224,7 @@ const up=e=>{
 cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
 cv.addEventListener('wheel',e=>{e.preventDefault();zoom=clamp(zoom*Math.exp(-e.deltaY*0.001),0.6,2.4)},{passive:false});
 
-$('again').addEventListener('click',()=>{T=0;sparks.length=0});
+$('again').addEventListener('click',()=>{T=0;sparks.length=0;opened=false});
 
 // ---- invitation ----
 let started=false;
@@ -228,13 +284,73 @@ let rzT=0,lastW=innerWidth;addEventListener('resize',()=>{if(innerWidth===lastW)
 const hSpell=$('h-spell'),hRot=$('h-rot'),hLit=$('h-lit'),hChars=$('h-chars');
 let hudT=0;
 
+// ---- gift & letter ----
+let gb={x:-999,y:-999,w:0,h:0},opened=false,unlocked=false,lockOpen=false,letterOpen=false,openK=0,li=0,lTimer=0,stick=true;
+const giftReady=()=>T>=TDONE+0.5;
+const tip=$('gift-tip'),lbox=$('letter'),paper=lbox.querySelector('.paper'),lt=$('ltext'),lskip=$('lskip');
+let LET='';
+// the letter ships encrypted (AES-GCM, key from the 4-digit PIN via PBKDF2); a wrong PIN simply fails to decrypt
+const ENC=JSON.parse($('letter-enc').textContent),b64=v=>Uint8Array.from(atob(v),c=>c.charCodeAt(0));
+const decryptLetter=async pin=>{
+  const km=await crypto.subtle.importKey('raw',new TextEncoder().encode(pin),'PBKDF2',false,['deriveKey']);
+  const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:b64(ENC.s),iterations:ENC.n,hash:'SHA-256'},km,{name:'AES-GCM',length:256},false,['decrypt']);
+  return new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b64(ENC.i)},key,b64(ENC.c)));
+};
+// pixel-art gift: bow, lid (lifts when opened) and box; [x, y, colour, part of lid]
+const GP=[];
+['.....XXX......XXX.....','....XXXXX....XXXXX....','....XXXXXX..XXXXXX....','.....XXXXXXXXXXXX.....','.......XXXXXXXX.......','..........XX..........'].forEach((r,y)=>[...r].forEach((ch,x)=>{if(ch==='X')GP.push([x,y,(x*3+y)%7===0?'#fff0c4':'#ffd36b',1])}));
+for(let y=6;y<10;y++)for(let x=0;x<22;x++){const rib=x===10||x===11;GP.push([x,y,rib?(y===6?'#fff0c4':'#ffd36b'):y===6?'#ff6470':x>=19?'#b51f30':'#e0303f',1])}
+for(let y=10;y<21;y++)for(let x=1;x<21;x++){const rib=x===10||x===11||y===14||y===15;GP.push([x,y,rib?(x>=18||y===20?'#e0a93e':'#ffd36b'):y===10?'#8f1626':x>=17?'#a81c2d':'#cf2639',0])}
+const caret=document.createElement('span');caret.className='caret';
+const typeTo=n=>{li=n;lt.textContent=LET.slice(0,li);lt.append(caret);if(stick)paper.scrollTop=paper.scrollHeight};
+const typeNext=()=>{
+  if(li>=LET.length){lskip.hidden=true;return}
+  typeTo(li+1);
+  const ch=LET[li-1];
+  lTimer=setTimeout(typeNext,ch==='\n'?520:/[.!?]/.test(ch)?380:ch===','?220:ch===' '?35:55);
+};
+const openLetter=()=>{
+  clearTimeout(lTimer);letterOpen=true;stick=true;lskip.hidden=false;typeTo(0);
+  lbox.hidden=false;requestAnimationFrame(()=>lbox.classList.add('show'));
+  lTimer=setTimeout(typeNext,reduce?0:800);
+  if(reduce)typeTo(LET.length),lskip.hidden=true;
+};
+const closeLetter=()=>{clearTimeout(lTimer);lbox.classList.remove('show');letterOpen=false;setTimeout(()=>{if(!letterOpen)lbox.hidden=true},reduce?0:500)};
+const lock=$('lock'),lockBox=$('lock-form'),pin=$('pin'),lockMsg=$('lock-msg'),pinCells=[...lock.querySelectorAll('.pinwrap i')];
+let checking=false;
+const drawPins=()=>{const n=pin.value.length;pinCells.forEach((c,i)=>{c.classList.toggle('on',i<n);c.classList.toggle('cur',i===n&&document.activeElement===pin)})};
+const showLock=()=>{lockOpen=true;pin.value='';lockMsg.textContent='';lock.hidden=false;drawPins();pin.focus()};
+const hideLock=()=>{lockOpen=false;lock.hidden=true;pin.blur()};
+const tryPin=async()=>{
+  if(checking)return;
+  if(pin.value.length<4){lockMsg.textContent='4자리 숫자를 입력해주세요';return}
+  checking=true;lockMsg.textContent='확인 중…';
+  try{LET=(await decryptLetter(pin.value)).trim();unlocked=true;hideLock();popGift()}
+  catch{lockMsg.textContent='비밀번호가 틀렸어요';pin.value='';drawPins();lockBox.classList.remove('shake');void lockBox.offsetWidth;lockBox.classList.add('shake');pin.focus()}
+  checking=false;
+};
+pin.addEventListener('input',()=>{pin.value=pin.value.replace(/\D/g,'').slice(0,4);lockMsg.textContent='';drawPins();if(pin.value.length===4)tryPin()});
+pin.addEventListener('focus',drawPins);pin.addEventListener('blur',drawPins);
+lockBox.addEventListener('submit',e=>{e.preventDefault();tryPin()});
+$('lock-x').addEventListener('click',hideLock);
+lock.addEventListener('click',e=>{if(e.target===lock)hideLock()});
+const openGift=()=>{if(letterOpen||lockOpen)return;if(!unlocked){showLock();return}popGift()};
+const popGift=()=>{opened=true;const bx=gb.x+gb.w/2,by=gb.y+gb.h*0.35;burst(bx,by);burst(bx,by);burst(bx,by);setTimeout(openLetter,reduce?0:650)};
+paper.addEventListener('scroll',()=>{stick=paper.scrollTop+paper.clientHeight>=paper.scrollHeight-40});
+lskip.addEventListener('click',()=>{clearTimeout(lTimer);stick=true;typeTo(LET.length);lskip.hidden=true});
+$('lclose').addEventListener('click',closeLetter);
+tip.addEventListener('click',openGift);
+tip.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openGift()}});
+addEventListener('keydown',e=>{if(e.key==='Escape'){if(lockOpen)hideLock();else if(letterOpen)closeLetter()}});
+
 // ---- frame ----
 const GS=0.078;
 const frame=now=>{
   const dt=Math.min(0.05,(now-last)/1000);last=now;if(started)T+=dt;clock+=dt;
   fps=fps*0.95+0.05/Math.max(dt,0.001);
   if(maxDPR>1&&clock>3&&fps<38){if((slow+=dt)>2){maxDPR=1;resize()}}else slow=0;
-  if(!drag){vel+=(AUTO-vel)*Math.min(1,dt*1.2);rot+=vel*dt}
+  if(!drag){const av=giftReady()?AUTO*0.4:AUTO;vel+=(av-vel)*Math.min(1,dt*1.2);rot+=vel*dt}
+  openK+=((letterOpen?1:0)-openK)*Math.min(1,dt*4);
   const w=W,h=HH;
   ctx.setTransform(DPR,0,0,DPR,0,0);ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1;
   ctx.fillStyle='#05070d';ctx.fillRect(0,0,w,h);
@@ -287,6 +403,19 @@ const frame=now=>{
     const s=(T<TR[0]?1.1:0.7)*f*pulse;ctx.globalAlpha=inten*0.9;ctx.drawImage(glow[4],cx-s/2,cy-Yc*f-s/2,s,s);
     const pb=clamp((T-TBOW)/0.55);
     if(pb>0){const Yt=TOPY*cp,ft=F/(DIST-TOPY*sp),st=1.1*ft*pulse;ctx.globalAlpha=0.35*pb;ctx.drawImage(glow[3],cx-st/2,cy-Yt*ft-st/2,st,st)}
+  }
+  {// the big red pixel gift pops up in front once the tree is done
+    const pg=clamp((T-TDONE-0.5)/0.7);
+    if(pg>0){
+      const cs=clamp(Math.min(w,h)/66,4,7),sc=bo(pg),gw=22*cs,gh=21*cs,ox=w/2,oy=h-56+Math.sin(clock*2.2)*3*(1-openK),u=cs*sc,q=Math.max(1,u*0.86);
+      gb={x:ox-gw/2,y:oy-gh,w:gw,h:gh};
+      const gs=gw*(opened?1.9:2.5)*(0.92+0.08*Math.sin(clock*3));ctx.globalAlpha=(letterOpen?0.15:opened?0.25:0.5)*pg;ctx.drawImage(glow[8],ox-gs/2,oy-gh*0.5-gs/2,gs,gs);
+      ctx.globalCompositeOperation='source-over';
+      for(const[x,y,c,lid]of GP){ctx.globalAlpha=pg*(lid?1-openK*0.25:1);ctx.fillStyle=c;ctx.fillRect(ox+(x-11)*u+(lid?openK*u*3:0),oy-(21-y)*u-(lid?openK*u*9:0),q,q)}
+      ctx.globalCompositeOperation='lighter';
+      tip.style.transform=`translate(${ox}px,${oy-gh*sc-10}px) translate(-50%,-100%)`;
+    }
+    tip.classList.toggle('on',pg>=1&&!opened&&!letterOpen&&!lockOpen);
   }
   for(let i=sparks.length-1;i>=0;i--){
     const p=sparks[i];p.life-=dt*1.1;if(p.life<=0){sparks.splice(i,1);continue}
