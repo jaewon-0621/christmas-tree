@@ -4,7 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>크리스마스 트리</title>
-<meta name="claude:search" content="An animated 3D Christmas tree drawn from thousands of tiny text characters on a dark night sky. A spark appears, the tree rises with a snowy top, a gold garland spirals up, 170 lights pop on one by one and a red bow lands on top while snow falls. Drag to rotate, pinch to zoom, tap for sparkles. Similar to ASCII art or a particle animation.">
+<meta name="claude:search" content="A Christmas Eve date invitation that opens with the question asking to accept a 12/24 date, with yes and no buttons; pressing no makes the no button disappear. Pressing yes reveals an animated 3D Christmas tree drawn from thousands of tiny characters on a night sky, with a gold garland, lights, a red bow and falling snow. Drag to rotate, pinch to zoom, tap for sparkles.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@700&family=Gowun+Dodum&display=swap">
 <style>
 :root{color-scheme:dark;--bg:#05070d;--ink:#d3d9e6;--dim:#7a8396;--gold:#e9a23b}
 *{box-sizing:border-box;min-width:0}
@@ -20,16 +22,18 @@ button:active{background:#ffffff22}
 button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 #hud{position:absolute;left:16px;right:16px;bottom:8px;color:var(--dim);pointer-events:none;white-space:nowrap;overflow:hidden}
 #hud span{margin-right:1.4em}
-#code{flex:0 0 auto;height:min(32vh,280px);border-top:1px solid #ffffff14;background:#090c14;display:flex;flex-direction:column}
-.nocode #code{display:none}
-#bar{display:flex;justify-content:space-between;gap:8px;padding:8px 16px;border-bottom:1px solid #ffffff10;color:#aab3c5}
-#fps{color:var(--gold)}
-#lines{flex:1;overflow:hidden;padding:8px 0;line-height:1.6;white-space:pre;scroll-behavior:smooth}
-#lines div{padding:0 16px;opacity:0;transition:opacity .3s;border-left:2px solid transparent}
-#lines div.on{opacity:1}
-#lines div.cur{background:#ffffff0b;border-left-color:var(--gold)}
-.kw{color:#c792ea}.cm{color:#5c6577;font-style:italic}.nu{color:#f0a35e}.fn{color:#82aaff}
-@media(prefers-reduced-motion:reduce){#lines{scroll-behavior:auto}#lines div{transition:none}}
+#intro{position:fixed;inset:0;z-index:5;display:grid;place-items:center;padding:24px;text-align:center;background:radial-gradient(120% 80% at 50% 40%,#0d1424e0,#05070df0);transition:opacity .9s,visibility .9s;font-family:"Gowun Dodum",system-ui,sans-serif}
+#intro.gone{opacity:0;visibility:hidden}
+#intro h1{font-family:"Gowun Batang",serif;font-weight:700;font-size:clamp(30px,8.5vw,48px);line-height:1.25;margin:0 0 40px;color:#f6efe0;word-break:keep-all}
+#intro h1 b{color:#ffd36b;font-weight:700}
+.ans{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+.ans button{font-family:inherit;font-size:18px;min-width:120px;min-height:54px;padding:0 28px}
+#yes{background:#d8263c;border-color:#d8263c;color:#fff}
+#yes:active{background:#b81f31}
+#no{transition:opacity .35s,transform .35s}
+#no.bye{opacity:0;transform:scale(.6)}
+#hint{opacity:0}
+@media(prefers-reduced-motion:reduce){#intro,#no{transition:none}}
 </style>
 </head>
 <body>
@@ -37,78 +41,16 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
   <canvas id="cv" aria-label="회전하는 크리스마스 트리 애니메이션"></canvas>
   <div id="top">
     <span id="hint">드래그로 돌리기 · 두 손가락 확대 · 탭하면 반짝</span>
-    <span class="btns"><button id="code-btn" type="button">코드</button><button id="again" type="button">다시 만들기</button></span>
+    <span class="btns"><button id="again" type="button">다시 만들기</button></span>
   </div>
   <div id="hud"><div><span id="h-spell">spell spark</span><span id="h-rot">rotation 000.00°</span><span id="h-lit">lights 0</span></div><div id="h-chars">chars 0</div></div>
 </div>
-<section id="code" aria-label="코드">
-  <div id="bar"><span>christmas_tree.py</span><span id="fps">● running · 60 fps</span></div>
-  <div id="lines"></div>
-</section>
-<script type="text/plain" id="src">import numpy as np
-from spell import Camera, Sky, Parts, ease_out, smoothstep
-
-TAU = 2 * np.pi
-Y0, Y1 = -1.55, 1.65
-rng = np.random.default_rng(20261225)
-
-def envelope(y):
-    t = np.clip((y - Y0) / (Y1 - Y0), 0, 1)
-    return 1.3 * (1 - t) ** 0.92
-
-def spark(n=80):
-    # a little light where the wand first touches
-    d = rng.normal(size=(n, 3))
-    return d / np.linalg.norm(d, axis=1)[:, None] * rng.random(n)[:, None] ** 1.5 * 0.35
-
-def needles():
-    q, tips = Parts(), []
-    # whorls of drooping branches, dense at the base
-    for i, y in enumerate(np.linspace(Y0 + 0.12, Y1 - 0.08, 24)):
-        R = envelope(y)
-        nb = int(5 + 9 * (1 - (y - Y0) / (Y1 - Y0)))
-        for b in range(nb):
-            a = TAU * b / nb + i * 0.618 * TAU
-            L = R * rng.uniform(0.82, 1.06)
-            q.add(branch(a, L, droop=0.24))
-    return q, tips
-
-def rise(P, t):
-    f = np.clip((t - T_RISE[0]) / (T_RISE[1] - T_RISE[0]), 0, 1)
-    k = np.clip((f * 1.18 - height(P)) / 0.18, 0, 1)
-    return lerp(P * 0.25, P, ease_out(k))
-
-def snow_cap(f):
-    yc = Y0 + (0.05 + 0.87 * f) * (Y1 - Y0)
-    r = np.sqrt(rng.random(220)) * envelope(yc)
-    return dome(yc, r, height=0.16)
-
-def garland(t):
-    # drawn by the wand, bottom to top
-    u = np.linspace(0, 1, 720)
-    y = Y0 + 0.2 + u * 0.76 * (Y1 - Y0)
-    return helix(y, turns=5.2, r=envelope(y) + 0.05)
-
-def lights(tips):
-    # lights pop on one by one, then a red bow on top
-    pick = rng.choice(len(tips), 170, replace=False)
-    for j, c in enumerate(pick):
-        col = [GOLD, CREAM, BERRY, DUSK][rng.integers(4)]
-        yield pop(tips[c], col, at=T_LIT[0] + j * 0.014)
-
-def shade(n, base, shine):
-    diff = np.clip(n @ LIGHT, 0, None)
-    spec = np.clip(n @ HALF, 0, None) ** 24 * shine
-    return base * (0.22 + 0.95 * diff)[:, None] + spec[:, None]
-
-def main():
-    P, N, C, tips = build()
-    cam, sky = Camera(dist=7.0, pitch=0.16), Sky(stars=150)
-    while True:
-        t = clock()
-        cam.orbit(touch.drag(), touch.pinch())
-        draw(sky, shade(cam.rotate(N), C, 0.6), garland(t), lights(t))
-</script>
+<div id="intro" role="dialog" aria-labelledby="ask">
+  <div>
+    <h1 id="ask"><b>12/24</b> 데이트를<br>수락해주세요</h1>
+    <div class="ans"><button id="yes" type="button">예</button><button id="no" type="button">아니오</button></div>
+  </div>
+</div>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -194,8 +136,7 @@ const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches,AUTO=reduce?
 let T=0,clock=0,last=performance.now(),rot=0.6,vel=AUTO,pitch=0.16,zoom=1,drag=false,fps=60,slow=0;
 
 const hint=$('hint');let hinted=false;
-const hideHint=()=>{if(!hinted){hinted=true;hint.style.opacity=0}};
-setTimeout(hideHint,6000);
+const hideHint=()=>{if(!hinted&&started){hinted=true;hint.style.opacity=0}};
 
 const pts=new Map();let tap=null,lastMove=0,pinch0=1,zoom0=1;
 const burst=(x,y)=>{for(let i=0;i<26;i++){const a=rnd()*TAU,s=40+140*rnd();sparks.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-40,life:1,c:[3,4,5,7][Math.floor(rnd()*4)]})}};
@@ -226,27 +167,21 @@ const up=e=>{
 cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
 cv.addEventListener('wheel',e=>{e.preventDefault();zoom=clamp(zoom*Math.exp(-e.deltaY*0.001),0.6,2.4)},{passive:false});
 
-// ---- code panel ----
-const linesEl=$('lines');
-const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-const hl=l=>{const i=l.indexOf('#'),cm=i>=0?l.slice(i):'';let c=esc(i>=0?l.slice(0,i):l);
-  c=c.replace(/\b([a-z_]\w*)(?=\()/g,'<span class=fn>$1</span>').replace(/\b(def|for|in|return|import|from|while|yield|True|None|if|else)\b/g,'<span class=kw>$1</span>').replace(/\b(\d+\.?\d*)\b/g,'<span class=nu>$1</span>');
-  return c+(cm?`<span class=cm>${esc(cm)}</span>`:'')||' '};
-const SRC=$('src').textContent.replace(/\s+$/,'').split('\n');
-linesEl.innerHTML=SRC.map(l=>`<div>${hl(l)}</div>`).join('');
-const rows=[...linesEl.children];let shown=-1;
-const showCode=n=>{if(n===shown)return;rows.forEach((r,i)=>{r.classList.toggle('on',i<=n);r.classList.toggle('cur',i===n)});shown=n;const r=rows[n];if(r)linesEl.scrollTop=r.offsetTop-linesEl.offsetTop-linesEl.clientHeight*0.55};
+$('again').addEventListener('click',()=>{T=0;sparks.length=0});
 
-$('again').addEventListener('click',()=>{T=0;shown=-1;sparks.length=0});
-$('code-btn').addEventListener('click',()=>{document.body.classList.toggle('nocode')});
+// ---- invitation ----
+let started=false;
+const intro=$('intro'),no=$('no');
+no.addEventListener('click',()=>{no.classList.add('bye');setTimeout(()=>{no.hidden=true},reduce?0:350)});
+$('yes').addEventListener('click',()=>{intro.classList.add('gone');started=true;T=0;hint.style.opacity=1;setTimeout(hideHint,6000)});
 
-const hSpell=$('h-spell'),hRot=$('h-rot'),hLit=$('h-lit'),hChars=$('h-chars'),hFps=$('fps');
+const hSpell=$('h-spell'),hRot=$('h-rot'),hLit=$('h-lit'),hChars=$('h-chars');
 let hudT=0;
 
 // ---- frame ----
 const GS=0.078;
 const frame=now=>{
-  const dt=Math.min(0.05,(now-last)/1000);last=now;T+=dt;clock+=dt;
+  const dt=Math.min(0.05,(now-last)/1000);last=now;if(started)T+=dt;clock+=dt;
   fps=fps*0.95+0.05/Math.max(dt,0.001);
   if(maxDPR>1&&clock>3&&fps<38){if((slow+=dt)>2){maxDPR=1;resize()}}else slow=0;
   if(!drag){vel+=(AUTO-vel)*Math.min(1,dt*1.2);rot+=vel*dt}
@@ -270,7 +205,7 @@ const frame=now=>{
     else if(k===5){const p=clamp((T-(TL[0]+A.o[i]*(TL[1]-TL[0])))/0.25);if(p<=0)continue;lit++;sc=bo(p);a=Math.min(1,p*2);b=0.8+0.25*Math.sin(clock*2.6+A.p[i])}
     else if(k===6){const p=clamp((T-TBOW)/0.55);if(p<=0)continue;sc=bo(p);a=Math.min(1,p*2)}
     else if(k===7){const p=clamp((T-TB[0])/(TB[1]-TB[0])*1.6-A.o[i]);if(p<=0)continue;a=p;y-=(1-eo(p))*0.2;em=false}
-    else{const span=H+1.8;y=Y0-0.2+(((y-Y0+0.2-A.o[i]*clock)%span)+span)%span;x+=0.12*Math.sin(clock*0.7+A.p[i]);a=clamp(T)}
+    else{const span=H+1.8;y=Y0-0.2+(((y-Y0+0.2-A.o[i]*clock)%span)+span)%span;x+=0.12*Math.sin(clock*0.7+A.p[i]);a=clamp(clock)}
     let X,Y,Z;
     if(k===6){X=x*sc;Y=TOPY*cp+y*sc;Z=TOPY*sp+0.25+z}
     else{const zr=x*sr+z*cr;X=x*cr-z*sr;Y=y*cp-zr*sp;Z=y*sp+zr*cp}
@@ -316,8 +251,6 @@ const frame=now=>{
     hRot.textContent='rotation '+(((rot*180/Math.PI)%360+360)%360).toFixed(2).padStart(6,'0')+'°';
     hLit.textContent='lights '+lit;
     hChars.textContent='chars '+m.toLocaleString('en-US');
-    hFps.textContent='● running · '+Math.round(fps)+' fps';
-    showCode(Math.min(SRC.length-1,Math.floor(SRC.length*clamp(T/TDONE))));
   }
   requestAnimationFrame(frame);
 };
