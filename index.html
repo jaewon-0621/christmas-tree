@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>크리스마스 트리</title>
-<meta name="claude:search" content="A Christmas Eve date invitation that opens with a dot-matrix pixel title asking to accept a 12/24 date, with yes and no buttons; pressing no makes the no button disappear. Pressing yes reveals an animated 3D Christmas tree drawn from thousands of tiny characters on a night sky, with a gold garland, lights, a red bow and falling snow. Drag to rotate, pinch to zoom, tap for sparkles.">
+<meta name="claude:search" content="A Christmas Eve date invitation that opens with a dot-matrix pixel title asking to accept a 12/24 date, with yes and no buttons; the no button keeps running away from the finger. Pressing yes reveals an animated 3D Christmas tree drawn from thousands of tiny characters on a night sky, with a gold garland, lights, a red bow and falling snow. Drag to rotate, pinch to zoom, tap for sparkles.">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css">
 <style>
 :root{color-scheme:dark;--bg:#05070d;--ink:#d3d9e6;--dim:#7a8396;--gold:#e9a23b}
@@ -29,11 +29,11 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .ans button{--c:6px;font-family:inherit;font-weight:700;font-size:24px;min-width:128px;min-height:58px;padding:0 30px;border:0;border-radius:0;clip-path:polygon(0 var(--c),var(--c) var(--c),var(--c) 0,calc(100% - var(--c)) 0,calc(100% - var(--c)) var(--c),100% var(--c),100% calc(100% - var(--c)),calc(100% - var(--c)) calc(100% - var(--c)),calc(100% - var(--c)) 100%,var(--c) 100%,var(--c) calc(100% - var(--c)),0 calc(100% - var(--c)))}
 #yes{background:#d8263c;color:#fff}
 #yes:active{background:#b81f31;transform:translateY(2px)}
-#no{background:#1b2233;color:#cfd6e4;transition:opacity .35s,transform .35s}
-#no:active{background:#252e44}
-#no.bye{opacity:0;transform:scale(.6)}
+#no{background:#1b2233;color:#cfd6e4;touch-action:none}
+#no.run{position:fixed;z-index:6;margin:0;transition:left .22s ease-out,top .22s ease-out}
+#intro>div{margin-top:9vh}
 #intro button:focus-visible{outline:3px dashed #ffd36b;outline-offset:3px}
-@media(prefers-reduced-motion:reduce){#intro,#no{transition:none}}
+@media(prefers-reduced-motion:reduce){#intro,#no.run{transition:none}}
 </style>
 </head>
 <body>
@@ -173,7 +173,22 @@ $('again').addEventListener('click',()=>{T=0;sparks.length=0});
 // ---- invitation ----
 let started=false;
 const intro=$('intro'),no=$('no');
-no.addEventListener('click',()=>{no.classList.add('bye');setTimeout(()=>{no.hidden=true},reduce?0:350)});
+// the "no" button never lets itself be pressed: it jumps somewhere else
+const flee=e=>{
+  e?.preventDefault();
+  const r=no.getBoundingClientRect(),y=$('yes').getBoundingClientRect(),ttl=(intro.querySelector('#dots')||dc).getBoundingClientRect(),W=innerWidth,H=innerHeight,m=14;
+  if(!no.classList.contains('run')){const ph=document.createElement('span');ph.style.cssText=`width:${r.width}px;height:${r.height}px`;no.before(ph);no.style.left=r.left+'px';no.style.top=r.top+'px';no.classList.add('run');no.offsetWidth}
+  let x=0,t=0,best=null;
+  for(let k=0;k<40;k++){
+    x=m+Math.random()*(W-r.width-m*2);t=m+Math.random()*(H-r.height-m*2);
+    const hit=q=>x<q.right+12&&x+r.width>q.left-12&&t<q.bottom+12&&t+r.height>q.top-12;
+    if(!hit(y)&&(k>25||!hit(ttl))&&Math.hypot(x-r.left,t-r.top)>Math.min(W,H)*0.3){best=[x,t];break}
+  }
+  if(best){no.style.left=best[0]+'px';no.style.top=best[1]+'px'}
+};
+no.addEventListener('pointerdown',flee);
+no.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse')flee(e)});
+no.addEventListener('click',flee);
 $('yes').addEventListener('click',()=>{intro.classList.add('gone');started=true;T=0;hint.style.opacity=1;setTimeout(hideHint,6000)});
 
 // ---- dot-matrix title ----
