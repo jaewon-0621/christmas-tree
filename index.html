@@ -4,9 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>크리스마스 트리</title>
-<meta name="claude:search" content="A Christmas Eve date invitation that opens with the question asking to accept a 12/24 date, with yes and no buttons; pressing no makes the no button disappear. Pressing yes reveals an animated 3D Christmas tree drawn from thousands of tiny characters on a night sky, with a gold garland, lights, a red bow and falling snow. Drag to rotate, pinch to zoom, tap for sparkles.">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@700&family=Gowun+Dodum&display=swap">
+<meta name="claude:search" content="A Christmas Eve date invitation that opens with a dot-matrix pixel title asking to accept a 12/24 date, with yes and no buttons; pressing no makes the no button disappear. Pressing yes reveals an animated 3D Christmas tree drawn from thousands of tiny characters on a night sky, with a gold garland, lights, a red bow and falling snow. Drag to rotate, pinch to zoom, tap for sparkles.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css">
 <style>
 :root{color-scheme:dark;--bg:#05070d;--ink:#d3d9e6;--dim:#7a8396;--gold:#e9a23b}
 *{box-sizing:border-box;min-width:0}
@@ -22,17 +21,18 @@ button:active{background:#ffffff22}
 button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 #hud{position:absolute;left:16px;right:16px;bottom:8px;color:var(--dim);pointer-events:none;white-space:nowrap;overflow:hidden}
 #hud span{margin-right:1.4em}
-#intro{position:fixed;inset:0;z-index:5;display:grid;place-items:center;padding:24px;text-align:center;background:radial-gradient(120% 80% at 50% 40%,#0d1424e0,#05070df0);transition:opacity .9s,visibility .9s;font-family:"Gowun Dodum",system-ui,sans-serif}
+#intro{position:fixed;inset:0;z-index:5;display:grid;place-items:center;padding:20px;text-align:center;background:radial-gradient(#ffffff0c 1px,transparent 1.6px) 0 0/8px 8px,radial-gradient(120% 80% at 50% 40%,#0d1424e6,#05070df2);transition:opacity .9s,visibility .9s;font-family:Galmuri11,system-ui,sans-serif}
 #intro.gone{opacity:0;visibility:hidden}
-#intro h1{font-family:"Gowun Batang",serif;font-weight:700;font-size:clamp(30px,8.5vw,48px);line-height:1.25;margin:0 0 40px;color:#f6efe0;word-break:keep-all}
-#intro h1 b{color:#ffd36b;font-weight:700}
-.ans{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
-.ans button{font-family:inherit;font-size:18px;min-width:120px;min-height:54px;padding:0 28px}
-#yes{background:#d8263c;border-color:#d8263c;color:#fff}
-#yes:active{background:#b81f31}
-#no{transition:opacity .35s,transform .35s}
+#dots{display:block;margin:0 auto 36px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.ans{display:flex;gap:14px;justify-content:center;flex-wrap:wrap}
+.ans button{--c:6px;font-family:inherit;font-weight:700;font-size:24px;min-width:128px;min-height:58px;padding:0 30px;border:0;border-radius:0;clip-path:polygon(0 var(--c),var(--c) var(--c),var(--c) 0,calc(100% - var(--c)) 0,calc(100% - var(--c)) var(--c),100% var(--c),100% calc(100% - var(--c)),calc(100% - var(--c)) calc(100% - var(--c)),calc(100% - var(--c)) 100%,var(--c) 100%,var(--c) calc(100% - var(--c)),0 calc(100% - var(--c)))}
+#yes{background:#d8263c;color:#fff}
+#yes:active{background:#b81f31;transform:translateY(2px)}
+#no{background:#1b2233;color:#cfd6e4;transition:opacity .35s,transform .35s}
+#no:active{background:#252e44}
 #no.bye{opacity:0;transform:scale(.6)}
-#hint{opacity:0}
+#intro button:focus-visible{outline:3px dashed #ffd36b;outline-offset:3px}
 @media(prefers-reduced-motion:reduce){#intro,#no{transition:none}}
 </style>
 </head>
@@ -47,8 +47,9 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 </div>
 <div id="intro" role="dialog" aria-labelledby="ask">
   <div>
-    <h1 id="ask"><b>12/24</b> 데이트를<br>수락해주세요</h1>
-    <div class="ans"><button id="yes" type="button">예</button><button id="no" type="button">아니오</button></div>
+    <h1 id="ask" class="sr">12/24 데이트를 수락해주세요</h1>
+    <canvas id="dots" aria-hidden="true"></canvas>
+    <div class="ans"><button id="yes" type="button"><span>예</span></button><button id="no" type="button"><span>아니오</span></button></div>
   </div>
 </div>
 <script>
@@ -174,6 +175,40 @@ let started=false;
 const intro=$('intro'),no=$('no');
 no.addEventListener('click',()=>{no.classList.add('bye');setTimeout(()=>{no.hidden=true},reduce?0:350)});
 $('yes').addEventListener('click',()=>{intro.classList.add('gone');started=true;T=0;hint.style.opacity=1;setTimeout(hideHint,6000)});
+
+// ---- dot-matrix title ----
+const dc=$('dots'),dx=dc.getContext('2d');let dots=[],dw=0,dh=0,dT0=0,dLoop=false;
+const HEART=['.XX.XX.','XXXXXXX','XXXXXXX','.XXXXX.','..XXX..','...X...'];
+const buildDots=()=>{
+  // draw the pixel font at its native size, then turn every lit pixel into one dot
+  const w=Math.max(200,Math.min(innerWidth-40,520)),o=document.createElement('canvas'),g=o.getContext('2d'),l1a='12/24',l1b=' 데이트를',l2='수락해주세요',F='bold 12px Galmuri11,sans-serif';
+  g.font=F;const wa=g.measureText(l1a).width,wb=g.measureText(l1b).width,tw=Math.ceil(Math.max(wa+wb,g.measureText(l2).width))+2;
+  const hh=HEART.length*2+4,nh=hh+32;o.width=tw;o.height=nh;
+  g.font=F;g.textBaseline='top';const x0=Math.round((tw-wa-wb)/2);
+  g.fillStyle='#ffd36b';g.fillText(l1a,x0,hh);g.fillStyle='#f6efe0';g.fillText(l1b,x0+wa,hh);
+  g.textAlign='center';g.fillText(l2,Math.round(tw/2),hh+17);
+  HEART.forEach((row,j)=>[...row].forEach((ch,i)=>{if(ch==='X'){g.fillStyle='#ea4a62';g.fillRect(Math.round(tw/2)-7+i*2,j*2,2,2)}}));
+  const sc=Math.max(2,Math.floor(w*0.97/tw*2)/2),d=g.getImageData(0,0,tw,nh).data;
+  dw=Math.ceil(tw*sc);dh=Math.ceil(nh*sc);dots=[];
+  for(let y=0;y<nh;y++)for(let x=0;x<tw;x++){const k=(y*tw+x)*4;
+    if(d[k+3]>110){const heart=y<HEART.length*2;dots.push({x:(x+0.5)*sc,y:(y+0.5)*sc,c:heart?'#ea4a62':d[k]>250&&d[k+2]<180?'#ffd36b':'#f6efe0',r:sc*0.42,dl:heart?1+y*0.06:0.15+x/tw*0.6+Math.random()*0.25,sx:heart?(x+0.5)*sc:Math.random()*dw,sy:heart?-sc*6:Math.random()*dh,p:Math.random()*TAU})}}
+  const r=Math.min(2,devicePixelRatio||1);dc.width=Math.round(dw*r);dc.height=Math.round(dh*r);dc.style.width=dw+'px';dc.style.height=dh+'px';dx.setTransform(r,0,0,r,0,0);
+  dT0=performance.now();if(!dLoop){dLoop=true;requestAnimationFrame(drawDots)}
+};
+const drawDots=now=>{
+  if(intro.classList.contains('gone')&&(now-dT0)>0){dLoop=false;return}
+  const t=(now-dT0)/1000;dx.clearRect(0,0,dw,dh);
+  for(const d of dots){
+    const p=reduce?1:eo(clamp((t-d.dl)/0.9));if(p<=0)continue;
+    const x=d.sx+(d.x-d.sx)*p,y=d.sy+(d.y-d.sy)*p;
+    dx.globalAlpha=p*(0.8+0.2*Math.sin(t*2.2+d.p+d.x*0.04));dx.fillStyle=d.c;dx.fillRect(x-d.r,y-d.r,d.r*2,d.r*2);
+  }
+  requestAnimationFrame(drawDots);
+};
+let dBuilt=false;const firstBuild=()=>{if(!dBuilt){dBuilt=true;buildDots()}};
+(document.fonts?document.fonts.load('bold 12px Galmuri11','데이트'):Promise.resolve()).then(firstBuild,firstBuild);
+setTimeout(firstBuild,2000);
+let rzT=0,lastW=innerWidth;addEventListener('resize',()=>{if(innerWidth===lastW)return;lastW=innerWidth;clearTimeout(rzT);rzT=setTimeout(()=>{if(dBuilt&&!started)buildDots()},200)});
 
 const hSpell=$('h-spell'),hRot=$('h-rot'),hLit=$('h-lit'),hChars=$('h-chars');
 let hudT=0;
