@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>크리스마스 트리</title>
+<meta name="claude:search" content="An animated 3D Christmas tree drawn from thousands of tiny text characters on a dark night sky. A spark appears, the tree rises with a snowy top, a gold garland spirals up, 170 lights pop on one by one and a red bow lands on top while snow falls. Drag to rotate, pinch to zoom, tap for sparkles. Similar to ASCII art or a particle animation.">
+<style>
+:root{color-scheme:dark;--bg:#05070d;--ink:#d3d9e6;--dim:#7a8396;--gold:#e9a23b}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);overflow:hidden}
+body{font:13px/1.5 ui-monospace,"SF Mono",Menlo,Consolas,monospace;display:flex;flex-direction:column;height:100dvh;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);-webkit-user-select:none;user-select:none}
+#stage{position:relative;flex:1 1 auto;min-height:0}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#top{position:absolute;top:10px;left:14px;right:12px;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;pointer-events:none}
+#hint{color:var(--dim);padding-top:12px;transition:opacity .8s}
+.btns{display:flex;gap:6px;pointer-events:auto;flex:none}
+button{font:inherit;color:var(--ink);background:#ffffff10;border:1px solid #ffffff24;border-radius:999px;min-height:44px;padding:0 14px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+button:active{background:#ffffff22}
+button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+#hud{position:absolute;left:16px;right:16px;bottom:8px;color:var(--dim);pointer-events:none;white-space:nowrap;overflow:hidden}
+#hud span{margin-right:1.4em}
+#code{flex:0 0 auto;height:min(32vh,280px);border-top:1px solid #ffffff14;background:#090c14;display:flex;flex-direction:column}
+.nocode #code{display:none}
+#bar{display:flex;justify-content:space-between;gap:8px;padding:8px 16px;border-bottom:1px solid #ffffff10;color:#aab3c5}
+#fps{color:var(--gold)}
+#lines{flex:1;overflow:hidden;padding:8px 0;line-height:1.6;white-space:pre;scroll-behavior:smooth}
+#lines div{padding:0 16px;opacity:0;transition:opacity .3s;border-left:2px solid transparent}
+#lines div.on{opacity:1}
+#lines div.cur{background:#ffffff0b;border-left-color:var(--gold)}
+.kw{color:#c792ea}.cm{color:#5c6577;font-style:italic}.nu{color:#f0a35e}.fn{color:#82aaff}
+@media(prefers-reduced-motion:reduce){#lines{scroll-behavior:auto}#lines div{transition:none}}
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="cv" aria-label="회전하는 크리스마스 트리 애니메이션"></canvas>
+  <div id="top">
+    <span id="hint">드래그로 돌리기 · 두 손가락 확대 · 탭하면 반짝</span>
+    <span class="btns"><button id="code-btn" type="button">코드</button><button id="again" type="button">다시 만들기</button></span>
+  </div>
+  <div id="hud"><div><span id="h-spell">spell spark</span><span id="h-rot">rotation 000.00°</span><span id="h-lit">lights 0</span></div><div id="h-chars">chars 0</div></div>
+</div>
+<section id="code" aria-label="코드">
+  <div id="bar"><span>christmas_tree.py</span><span id="fps">● running · 60 fps</span></div>
+  <div id="lines"></div>
+</section>
+<script type="text/plain" id="src">import numpy as np
+from spell import Camera, Sky, Parts, ease_out, smoothstep
+
+TAU = 2 * np.pi
+Y0, Y1 = -1.55, 1.65
+rng = np.random.default_rng(20261225)
+
+def envelope(y):
+    t = np.clip((y - Y0) / (Y1 - Y0), 0, 1)
+    return 1.3 * (1 - t) ** 0.92
+
+def spark(n=80):
+    # a little light where the wand first touches
+    d = rng.normal(size=(n, 3))
+    return d / np.linalg.norm(d, axis=1)[:, None] * rng.random(n)[:, None] ** 1.5 * 0.35
+
+def needles():
+    q, tips = Parts(), []
+    # whorls of drooping branches, dense at the base
+    for i, y in enumerate(np.linspace(Y0 + 0.12, Y1 - 0.08, 24)):
+        R = envelope(y)
+        nb = int(5 + 9 * (1 - (y - Y0) / (Y1 - Y0)))
+        for b in range(nb):
+            a = TAU * b / nb + i * 0.618 * TAU
+            L = R * rng.uniform(0.82, 1.06)
+            q.add(branch(a, L, droop=0.24))
+    return q, tips
+
+def rise(P, t):
+    f = np.clip((t - T_RISE[0]) / (T_RISE[1] - T_RISE[0]), 0, 1)
+    k = np.clip((f * 1.18 - height(P)) / 0.18, 0, 1)
+    return lerp(P * 0.25, P, ease_out(k))
+
+def snow_cap(f):
+    yc = Y0 + (0.05 + 0.87 * f) * (Y1 - Y0)
+    r = np.sqrt(rng.random(220)) * envelope(yc)
+    return dome(yc, r, height=0.16)
+
+def garland(t):
+    # drawn by the wand, bottom to top
+    u = np.linspace(0, 1, 720)
+    y = Y0 + 0.2 + u * 0.76 * (Y1 - Y0)
+    return helix(y, turns=5.2, r=envelope(y) + 0.05)
+
+def lights(tips):
+    # lights pop on one by one, then a red bow on top
+    pick = rng.choice(len(tips), 170, replace=False)
+    for j, c in enumerate(pick):
+        col = [GOLD, CREAM, BERRY, DUSK][rng.integers(4)]
+        yield pop(tips[c], col, at=T_LIT[0] + j * 0.014)
+
+def shade(n, base, shine):
+    diff = np.clip(n @ LIGHT, 0, None)
+    spec = np.clip(n @ HALF, 0, None) ** 24 * shine
+    return base * (0.22 + 0.95 * diff)[:, None] + spec[:, None]
+
+def main():
+    P, N, C, tips = build()
+    cam, sky = Camera(dist=7.0, pitch=0.16), Sky(stars=150)
+    while True:
+        t = clock()
+        cam.orbit(touch.drag(), touch.pinch())
+        draw(sky, shade(cam.rotate(N), C, 0.6), garland(t), lights(t))
+</script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const stage=$('stage'),cv=$('cv'),ctx=cv.getContext('2d');
+const TAU=Math.PI*2,Y0=-1.55,Y1=1.65,H=Y1-Y0,DIST=7;
+const TR=[1.4,4.4],TG=[4.5,6.6],TL=[6.4,8.8],TBOW=8.9,TB=[8.5,9.5],TDONE=9.9;
+let sd=20261225;const rnd=()=>(sd=(sd*16807)%2147483647)/2147483647;
+const clamp=(x,a=0,b=1)=>x<a?a:x>b?b:x;
+const eo=x=>1-(1-x)**3;
+const bo=x=>{const c=2.2,y=x-1;return 1+(c+1)*y*y*y+c*y*y};
+const env=y=>1.62*Math.pow(1-clamp((y-Y0)/H),0.95);
+const norm=(x,y,z)=>{const l=Math.hypot(x,y,z)||1;return[x/l,y/l,z/l]};
+
+// colours: 0-2 needles, 3 gold, 4 cream, 5 berry, 6 dusk, 7 snow, 8 bow, 9 ground, 10 gift red, 11 ribbon gold
+const COLS=['#1c4a25','#2e7a34','#62ad48','#ffd36b','#fff0c4','#ea4a62','#8aa6ff','#eef4ff','#d8263c','#8891a6','#b81f31','#f4c650'];
+const RAMP='.,:;+*o#%@',C=32;
+const atlas=document.createElement('canvas');atlas.width=C*RAMP.length;atlas.height=C*COLS.length;
+{const a=atlas.getContext('2d');a.font=`bold ${C*0.82}px ui-monospace,Menlo,Consolas,monospace`;a.textAlign='center';a.textBaseline='middle';
+COLS.forEach((c,r)=>{a.fillStyle=c;[...RAMP].forEach((g,k)=>a.fillText(g,k*C+C/2,r*C+C/2+1))})}
+const glow=COLS.map(c=>{const g=document.createElement('canvas');g.width=g.height=64;const x=g.getContext('2d'),gr=x.createRadialGradient(32,32,0,32,32,32);gr.addColorStop(0,c);gr.addColorStop(0.25,c+'88');gr.addColorStop(1,c+'00');x.fillStyle=gr;x.fillRect(0,0,64,64);return g});
+
+// ---- build particles ----
+// kinds: 0 needle, 1 snow cap, 2 ground ring, 3 spark, 4 garland, 5 light, 6 bow, 7 base (snow + gifts), 8 snowflake
+const P={x:[],y:[],z:[],nx:[],ny:[],nz:[],c:[],k:[],o:[],s:[],p:[],b:[],g:[]};
+const add=(x,y,z,nx,ny,nz,c,k,o,s,b,g=-1)=>{P.x.push(x);P.y.push(y);P.z.push(z);P.nx.push(nx);P.ny.push(ny);P.nz.push(nz);P.c.push(c);P.k.push(k);P.o.push(o);P.s.push(s);P.p.push(rnd()*TAU);P.b.push(b);P.g.push(g)};
+
+const tips=[],LV=26;
+for(let i=0;i<LV;i++){
+  const y=Y0+0.12+(H-0.2)*i/(LV-1),t=(y-Y0)/H,R=env(y),nb=Math.round(7+11*(1-t));
+  for(let b=0;b<nb;b++){
+    const a=TAU*b/nb+i*0.618*TAU+(rnd()-.5)*.4,L=R*(0.82+0.24*rnd()),n=Math.round(5+18*L),ca=Math.cos(a),sa=Math.sin(a);
+    for(let j=0;j<n;j++){
+      const s=rnd()**0.8,d=s*L+0.04,sp=0.07+0.1*s;
+      const x=ca*d+(rnd()-.5)*sp,z=sa*d+(rnd()-.5)*sp,yy=y-0.12*s*s*L+0.04*s+(rnd()-.5)*0.1;
+      const n3=norm(ca+(rnd()-.5)*.8,0.5+(rnd()-.5)*.6,sa+(rnd()-.5)*.8);
+      const c=s<0.35?0:(s>0.8&&rnd()<0.45?2:1);
+      add(x,yy,z,n3[0],n3[1],n3[2],c,0,(yy-Y0)/H,0.9+0.5*rnd(),1);
+      if(s>0.82)tips.push(P.x.length-1);
+    }
+  }
+}
+for(let i=0;i<220;i++){const rr=Math.sqrt(rnd()),a=rnd()*TAU;add(Math.cos(a)*rr,0.16*(1-rr*rr)+rnd()*0.03,Math.sin(a)*rr,0,1,0,7,1,0,0.8+0.4*rnd(),1)}
+for(let r=0.45;r<3.5;r+=0.2){const n=Math.round(r*20);for(let j=0;j<n;j++){const a=TAU*(j+rnd()*.5)/n;add(Math.cos(a)*r,Y0-0.1,Math.sin(a)*r,0,0,0,9,2,r/3.5,0.9,0.75*(1-r/3.9),rnd()<.6?3:2)}}
+for(let i=0;i<80;i++){const d=norm(rnd()-.5,rnd()-.5,rnd()-.5),r=0.05+0.35*rnd()**1.5;add(d[0]*r,-0.75+d[1]*r*0.8,d[2]*r,0,0,0,rnd()<.5?7:4,3,r,0.7+0.5*rnd(),1)}
+const NG=720;
+for(let j=0;j<NG;j++){const u=j/(NG-1),y=Y0+0.2+u*0.76*H,a=u*TAU*5.2,r=env(y)*0.92+0.04;add(Math.cos(a)*r+(rnd()-.5)*.03,y+(rnd()-.5)*.03,Math.sin(a)*r+(rnd()-.5)*.03,0,0,0,rnd()<.25?4:3,4,u,0.75+0.3*rnd(),1,5)}
+{const LC=[3,4,5,6],pool=tips.slice();
+for(let j=0;j<170&&pool.length;j++){const q=pool.splice(Math.floor(rnd()*pool.length),1)[0];add(P.x[q]*1.03,P.y[q],P.z[q]*1.03,0,0,0,LC[Math.floor(rnd()*4)],5,j/169,1.4,1,6)}}
+const TOPY=Y1+0.1;
+for(let i=0;i<300;i++){
+  let x,y,c=8;const m=rnd();
+  if(m<0.62){const sg=rnd()<.5?-1:1,t=rnd()*TAU,rr=0.55+0.45*Math.sqrt(rnd());x=sg*(0.17+0.16*Math.cos(t)*rr);y=0.03+0.1*Math.sin(t)*rr;if(rr>0.85&&Math.sin(t)>0.3)c=5}
+  else if(m<0.72){const t=rnd()*TAU,rr=0.055*Math.sqrt(rnd());x=Math.cos(t)*rr;y=Math.sin(t)*rr;c=5}
+  else{const sg=rnd()<.5?-1:1,s=rnd();x=sg*(0.03+0.14*s)+(rnd()-.5)*0.05;y=-0.03-0.3*s}
+  add(x,y,(rnd()-.5)*0.04,0,0,0,c,6,0,0.9+0.3*rnd(),0.75+0.3*(y+0.33)/0.46);
+}
+for(let i=0;i<650;i++){const rr=1.75*Math.sqrt(rnd()),a=rnd()*TAU;add(Math.cos(a)*rr,Y0-0.07+0.14*(1-(rr/1.75)**2)*(0.5+0.5*rnd()),Math.sin(a)*rr,0,1,0,7,7,rnd()*0.5,1,1.1,7)}
+const gift=(cx,cz,w,h,d,c,rc)=>{for(let i=0,n=Math.round(1400*w*h);i<n;i++){
+  const f=Math.floor(rnd()*5),u=rnd()-.5,v=rnd();let x,y,z,nn;
+  if(f===0){x=u*w;z=(rnd()-.5)*d;y=h;nn=[0,1,0]}
+  else if(f===1){x=u*w;z=d/2;y=v*h;nn=[0,0,1]}
+  else if(f===2){x=u*w;z=-d/2;y=v*h;nn=[0,0,-1]}
+  else if(f===3){x=w/2;z=u*d;y=v*h;nn=[1,0,0]}
+  else{x=-w/2;z=u*d;y=v*h;nn=[-1,0,0]}
+  const rib=Math.abs(x)<w*0.09||Math.abs(z)<d*0.09;
+  add(cx+x,Y0-0.08+y,cz+z,nn[0],nn[1],nn[2],rib?rc:c,7,0.3+rnd()*0.5,1.1,1.2,7);
+}};
+gift(0.7,1.05,0.56,0.44,0.56,10,11);gift(-0.85,0.8,0.42,0.34,0.42,6,4);gift(0.05,1.5,0.34,0.26,0.34,5,7);
+for(let i=0;i<260;i++)add((rnd()-.5)*7,Y0-0.2+rnd()*(H+1.8),(rnd()-.5)*7,0,0,0,7,8,0.25+0.35*rnd(),0.5+0.6*rnd(),0.45+0.5*rnd(),rnd()<.5?1:5);
+
+const N=P.x.length,A={};for(const k in P)A[k]=Float32Array.from(P[k]);
+const SX=new Float32Array(N),SY=new Float32Array(N),ZC=new Float32Array(N),BR=new Float32Array(N),AL=new Float32Array(N),SC=new Float32Array(N),vis=new Uint32Array(N);
+const [Lx,Ly,Lz]=norm(-0.42,0.6,0.68),[Hx,Hy,Hz]=norm(Lx,Ly,Lz+1);
+const stars=Array.from({length:150},()=>[rnd(),rnd(),rnd()*TAU,0.5+rnd()*1.2]);
+const sparks=[];
+
+// ---- view & input ----
+let W=0,HH=0,DPR=1,maxDPR=2;
+const resize=()=>{const r=stage.getBoundingClientRect();DPR=Math.min(maxDPR,devicePixelRatio||1);W=r.width;HH=r.height;cv.width=Math.round(W*DPR);cv.height=Math.round(HH*DPR)};
+const ro=new ResizeObserver(resize);ro.observe(stage);resize();
+
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches,AUTO=reduce?0.06:0.22;
+let T=0,clock=0,last=performance.now(),rot=0.6,vel=AUTO,pitch=0.16,zoom=1,drag=false,fps=60,slow=0;
+
+const hint=$('hint');let hinted=false;
+const hideHint=()=>{if(!hinted){hinted=true;hint.style.opacity=0}};
+setTimeout(hideHint,6000);
+
+const pts=new Map();let tap=null,lastMove=0,pinch0=1,zoom0=1;
+const burst=(x,y)=>{for(let i=0;i<26;i++){const a=rnd()*TAU,s=40+140*rnd();sparks.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-40,life:1,c:[3,4,5,7][Math.floor(rnd()*4)]})}};
+cv.addEventListener('pointerdown',e=>{
+  hideHint();cv.setPointerCapture(e.pointerId);pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(pts.size===1){drag=true;vel=0;tap={x:e.clientX,y:e.clientY,t:performance.now(),moved:false}}
+  else if(pts.size===2){tap=null;const[a,b]=[...pts.values()];pinch0=Math.hypot(a.x-b.x,a.y-b.y)||1;zoom0=zoom}
+});
+cv.addEventListener('pointermove',e=>{
+  const p=pts.get(e.pointerId);if(!p)return;
+  const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;
+  if(pts.size===1){
+    rot+=dx*0.009;pitch=clamp(pitch+dy*0.004,-0.15,0.65);
+    const now=performance.now(),dts=Math.max(8,now-lastMove)/1000;lastMove=now;
+    vel=0.7*vel+0.3*(dx*0.009/dts);
+    if(tap&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)>8)tap.moved=true;
+  }else if(pts.size===2){const[a,b]=[...pts.values()];zoom=clamp(zoom0*Math.hypot(a.x-b.x,a.y-b.y)/pinch0,0.6,2.4)}
+});
+const up=e=>{
+  if(!pts.has(e.pointerId))return;pts.delete(e.pointerId);
+  if(pts.size===0){
+    drag=false;
+    if(tap&&!tap.moved&&performance.now()-tap.t<350){const r=cv.getBoundingClientRect();burst(tap.x-r.left,tap.y-r.top)}
+    if(performance.now()-lastMove>90)vel=0;
+    vel=clamp(vel,-6,6);tap=null;
+  }
+};
+cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+cv.addEventListener('wheel',e=>{e.preventDefault();zoom=clamp(zoom*Math.exp(-e.deltaY*0.001),0.6,2.4)},{passive:false});
+
+// ---- code panel ----
+const linesEl=$('lines');
+const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const hl=l=>{const i=l.indexOf('#'),cm=i>=0?l.slice(i):'';let c=esc(i>=0?l.slice(0,i):l);
+  c=c.replace(/\b([a-z_]\w*)(?=\()/g,'<span class=fn>$1</span>').replace(/\b(def|for|in|return|import|from|while|yield|True|None|if|else)\b/g,'<span class=kw>$1</span>').replace(/\b(\d+\.?\d*)\b/g,'<span class=nu>$1</span>');
+  return c+(cm?`<span class=cm>${esc(cm)}</span>`:'')||' '};
+const SRC=$('src').textContent.replace(/\s+$/,'').split('\n');
+linesEl.innerHTML=SRC.map(l=>`<div>${hl(l)}</div>`).join('');
+const rows=[...linesEl.children];let shown=-1;
+const showCode=n=>{if(n===shown)return;rows.forEach((r,i)=>{r.classList.toggle('on',i<=n);r.classList.toggle('cur',i===n)});shown=n;const r=rows[n];if(r)linesEl.scrollTop=r.offsetTop-linesEl.offsetTop-linesEl.clientHeight*0.55};
+
+$('again').addEventListener('click',()=>{T=0;shown=-1;sparks.length=0});
+$('code-btn').addEventListener('click',()=>{document.body.classList.toggle('nocode')});
+
+const hSpell=$('h-spell'),hRot=$('h-rot'),hLit=$('h-lit'),hChars=$('h-chars'),hFps=$('fps');
+let hudT=0;
+
+// ---- frame ----
+const GS=0.078;
+const frame=now=>{
+  const dt=Math.min(0.05,(now-last)/1000);last=now;T+=dt;clock+=dt;
+  fps=fps*0.95+0.05/Math.max(dt,0.001);
+  if(maxDPR>1&&clock>3&&fps<38){if((slow+=dt)>2){maxDPR=1;resize()}}else slow=0;
+  if(!drag){vel+=(AUTO-vel)*Math.min(1,dt*1.2);rot+=vel*dt}
+  const w=W,h=HH;
+  ctx.setTransform(DPR,0,0,DPR,0,0);ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1;
+  ctx.fillStyle='#05070d';ctx.fillRect(0,0,w,h);
+  ctx.fillStyle='#dfe6ff';
+  for(const s of stars){ctx.globalAlpha=0.12+0.3*(0.5+0.5*Math.sin(clock*1.3+s[2]));ctx.fillRect(s[0]*w,s[1]*h,s[3],s[3])}
+
+  const F=Math.min(h*1.25,w*2.1)*zoom,cx=w/2,cy=h*0.53;
+  const cr=Math.cos(rot),sr=Math.sin(rot),cp=Math.cos(pitch),sp=Math.sin(pitch);
+  const fR=clamp((T-TR[0])/(TR[1]-TR[0]));
+  let m=0,lit=0;
+  for(let i=0;i<N;i++){
+    const k=A.k[i];let x=A.x[i],y=A.y[i],z=A.z[i],a=1,sc=1,b=A.b[i],em=true;
+    if(k===0){const p=clamp((fR*1.18-A.o[i])/0.18);if(p<=0)continue;const e=eo(p),q=0.25+0.75*e;x*=q;z*=q;y-=(1-e)*0.25;a=p;em=false}
+    else if(k===1){if(T<TR[0])continue;const yc=Y0+H*(0.05+0.87*fR),R=env(yc)*0.95+0.04;x*=R;z*=R;y=yc+y*Math.min(1,R*1.6);a=clamp((T-TR[0])/0.4)*(1-0.85*clamp((T-TG[0])/1.5));em=false}
+    else if(k===2){a=clamp((T-0.2-A.o[i]*1.2)/0.6);if(a<=0)continue}
+    else if(k===3){const life=T<TR[0]?1:Math.max(0.12,1-(T-TR[0])/1.5);a=clamp(T/0.4)*life*(0.5+0.5*Math.sin(clock*9+A.p[i]));if(a<=0.01)continue;const r=1+0.15*Math.sin(clock*3+A.p[i]);x*=r;z*=r;y=-0.75+(y+0.75)*r}
+    else if(k===4){const p=clamp(((T-TG[0])/(TG[1]-TG[0])-A.o[i])/0.03);if(p<=0)continue;a=p;b=0.7+0.3*Math.sin(A.o[i]*60-clock*4)}
+    else if(k===5){const p=clamp((T-(TL[0]+A.o[i]*(TL[1]-TL[0])))/0.25);if(p<=0)continue;lit++;sc=bo(p);a=Math.min(1,p*2);b=0.8+0.25*Math.sin(clock*2.6+A.p[i])}
+    else if(k===6){const p=clamp((T-TBOW)/0.55);if(p<=0)continue;sc=bo(p);a=Math.min(1,p*2)}
+    else if(k===7){const p=clamp((T-TB[0])/(TB[1]-TB[0])*1.6-A.o[i]);if(p<=0)continue;a=p;y-=(1-eo(p))*0.2;em=false}
+    else{const span=H+1.8;y=Y0-0.2+(((y-Y0+0.2-A.o[i]*clock)%span)+span)%span;x+=0.12*Math.sin(clock*0.7+A.p[i]);a=clamp(T)}
+    let X,Y,Z;
+    if(k===6){X=x*sc;Y=TOPY*cp+y*sc;Z=TOPY*sp+0.25+z}
+    else{const zr=x*sr+z*cr;X=x*cr-z*sr;Y=y*cp-zr*sp;Z=y*sp+zr*cp}
+    const zc=DIST-Z;if(zc<0.5)continue;
+    if(!em){
+      const nx=A.nx[i],ny=A.ny[i],nz=A.nz[i],nxr=nx*cr-nz*sr,nzr=nx*sr+nz*cr,nyv=ny*cp-nzr*sp,nzv=ny*sp+nzr*cp;
+      const d=Math.max(0,nxr*Lx+nyv*Ly+nzv*Lz),spc=Math.max(0,nxr*Hx+nyv*Hy+nzv*Hz)**24*0.6;
+      b=b*(0.22+0.95*d)+spc;b*=0.6+0.4*clamp((Z+1.4)/2.8);
+    }
+    const f=F/zc;
+    SX[i]=cx+X*f;SY[i]=cy-Y*f;ZC[i]=zc;BR[i]=b;AL[i]=a;SC[i]=sc*f;vis[m++]=i;
+  }
+  const L=vis.subarray(0,m);L.sort((p,q)=>ZC[q]-ZC[p]);
+  for(let j=0;j<m;j++){
+    const i=L[j],b=BR[i],s=GS*A.s[i]*SC[i];if(s<1)continue;
+    const g=A.g[i]>=0?A.g[i]:Math.max(0,Math.min(9,Math.round(b*9)));
+    ctx.globalAlpha=Math.min(1,AL[i]*(0.3+0.8*Math.min(1,b)));
+    ctx.drawImage(atlas,g*C,A.c[i]*C,C,C,SX[i]-s/2,SY[i]-s/2,s,s);
+  }
+  ctx.globalCompositeOperation='lighter';
+  for(let j=0;j<m;j++){
+    const i=L[j],k=A.k[i];
+    if(k===5){const s=0.24*SC[i];ctx.globalAlpha=AL[i]*0.3*BR[i];ctx.drawImage(glow[A.c[i]],SX[i]-s/2,SY[i]-s/2,s,s)}
+    else if(k===4&&(i%7===0)){const s=0.22*SC[i];ctx.globalAlpha=AL[i]*0.22;ctx.drawImage(glow[3],SX[i]-s/2,SY[i]-s/2,s,s)}
+  }
+  {// heart of the spell, and the glow behind the bow
+    const yc=-0.75,Yc=yc*cp,Zc=yc*sp,f=F/(DIST-Zc),pulse=0.85+0.15*Math.sin(clock*3);
+    const inten=T<TR[0]?clamp(T/0.4):0.45+0.55*Math.max(0,1-(T-TR[0])/1.2);
+    const s=(T<TR[0]?1.1:0.7)*f*pulse;ctx.globalAlpha=inten*0.9;ctx.drawImage(glow[4],cx-s/2,cy-Yc*f-s/2,s,s);
+    const pb=clamp((T-TBOW)/0.55);
+    if(pb>0){const Yt=TOPY*cp,ft=F/(DIST-TOPY*sp),st=1.1*ft*pulse;ctx.globalAlpha=0.35*pb;ctx.drawImage(glow[3],cx-st/2,cy-Yt*ft-st/2,st,st)}
+  }
+  for(let i=sparks.length-1;i>=0;i--){
+    const p=sparks[i];p.life-=dt*1.1;if(p.life<=0){sparks.splice(i,1);continue}
+    p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=120*dt;p.vx*=0.98;
+    const s=14*p.life+4;ctx.globalAlpha=p.life;
+    ctx.drawImage(atlas,5*C,p.c*C,C,C,p.x-s/2,p.y-s/2,s,s);
+    ctx.globalAlpha=p.life*0.5;ctx.drawImage(glow[p.c],p.x-s,p.y-s,s*2,s*2);
+  }
+  if(clock-hudT>0.1){
+    hudT=clock;
+    hSpell.textContent='spell '+(T<TR[0]?'spark':T<TG[0]?'rising':T<TDONE?'decorating':'complete');
+    hRot.textContent='rotation '+(((rot*180/Math.PI)%360+360)%360).toFixed(2).padStart(6,'0')+'°';
+    hLit.textContent='lights '+lit;
+    hChars.textContent='chars '+m.toLocaleString('en-US');
+    hFps.textContent='● running · '+Math.round(fps)+' fps';
+    showCode(Math.min(SRC.length-1,Math.floor(SRC.length*clamp(T/TDONE))));
+  }
+  requestAnimationFrame(frame);
+};
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
